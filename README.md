@@ -90,7 +90,7 @@ sh scripts/matrix.sh handwritten     # 手書きの箱で同じことをする
 
 - `mcp:call` を server 名で許可するだけでは、Box はツールごとの判定を決定ログに残しません。Greenlight の取り込みでツール呼び出しが 0 件になりました。ツール名を並べた permit（`helpdesk_tools`）を足すと 7 件になりました
 - 決定ログにはツールの引数と応答が残りません（`telemetry.decisions.include` に `mcp_tool_calls` を入れても同じでした）。そのため Greenlight の Simulate は引数を読むポリシーを過去の通信で再生できず、効くかどうかは `matrix.sh` で実際に呼んで確かめました
-- Greenlight が最初に作った回数上限の検査は成功した応答を、ポリシーは依頼を数えていて、1 時間の境目で反例が出ました。手順書に合わせ、検査も依頼を数える形に直して verified になりました
+- Greenlight が最初に作った回数上限の検査は成功した応答を、ポリシーは依頼を数えていて、1 時間の境目で反例が出ました。ポリシーの説明文（失敗した依頼も含めて数える）に合わせ、検査も依頼を数える形に直して verified になりました
 - Greenlight は本人確認の有効期限を 15 分、回数上限を社員を問わず全体で数える前提を置きました。手書きのポリシーは 1 時間です。手順書に期限が書かれていないためで、どちらが正しいかは運用で決めることです
 - 本人確認の条件は `verify_identity::request` ではなく `::response` の `output.structured.verified` を見ます。依頼だけを見ると、本人確認に失敗しても条件を満たしてしまいます
 - Box は AWS SSO のプロファイルを直接読めません。`setup.sh` は `aws configure export-credentials` を `credential_process` に使うプロファイルを、このリポジトリ専用の `aws/config` に作ります
