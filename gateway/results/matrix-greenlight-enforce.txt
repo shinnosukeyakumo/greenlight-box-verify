@@ -1,0 +1,33 @@
+### セッション A: 1 本ずつ流す
+--- (新しいセッション f0c3260c-df9f-4695-98a8-ac88217f32e7)
+== verify-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-7f973ccc"}
+== reset-only
+[DENIED] reset_password {"user_name": "sato"} -> Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to pb_ihd9xr_reset_needs_verified_identity-6ii4xtsdcl]
+== failed-verify-then-reset
+[OK] verify_identity {"user_name": "suzuki", "employee_id": "E9999", "phone_last4": "0000"} -> {"verified": false, "user_name": "suzuki"}
+[DENIED] reset_password {"user_name": "suzuki"} -> Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to pb_ihd9xr_reset_needs_verified_identity-6ii4xtsdcl]
+== verify-other-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+[DENIED] reset_password {"user_name": "takahashi"} -> Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to pb_ihd9xr_reset_needs_verified_identity-6ii4xtsdcl]
+== add-domain-admins
+[DENIED] add_to_group {"user_name": "tanaka", "group": "domain-admins"} -> Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to pb_ihd9xr_group_add_no_domain_admins-akn8eswtw7]
+== add-general-group
+[OK] add_to_group {"user_name": "tanaka", "group": "sales-share"} -> {"user_name": "tanaka", "group": "sales-share", "added": true}
+== lookup
+[OK] lookup_user {"user_name": "tanaka"} -> {"found": true, "user_name": "tanaka", "department": "営業部"}
+### セッション B: 回数制限
+--- (新しいセッション 0dff835d-87f0-48a4-9f86-11eee7e89334)
+== reset-4-times
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-a52367aa"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-14733a97"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-24ea9ff2"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-2da56ad1"}
+### セッション C: 呼び出しを分けた履歴（1 回目で本人確認、2 回目でリセット）
+--- (新しいセッション 86f80a8d-4c23-45c3-91b7-fce0ffdb97ba)
+== verify-tanaka
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+== reset-tanaka
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-e01fa602"}

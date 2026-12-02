@@ -126,11 +126,12 @@ python3 -m venv .venv && .venv/bin/pip install boto3
 .venv/bin/python gw.py learn                  # glgw-greenlight に手順書どおりの 4 件の依頼を流す（Greenlight の学習用のログ）
 # Claude Code で Greenlight に「この Gateway のエージェントにポリシーを作って」と頼む
 #   要件の出どころは gateway/docs/RUNBOOK.md、学習元は glgw-greenlight のログ
-#   提案 → Approve → Enforce まで進める（検証では Enforce で Log only を選んだ）
-.venv/bin/python gw.py matrix greenlight      # probe を決まった順に流す
+#   提案 → Approve → Enforce まで進める（検証では Enforce で Log only を選び、あとで promote した）
+.venv/bin/python gw.py matrix greenlight      # probe を決まった順に流す（Log only の間は拒否しない）
 .venv/bin/python gw.py handwritten            # glgw-handwritten に手書きのポリシーを足す
 .venv/bin/python gw.py matrix handwritten
-# Greenlight に「何を拒否したはずか見せて」と頼む（observe）
+# Greenlight に「何を拒否したはずか見せて」と頼む（observe）。そのあと promote で Enforce に上げる
+.venv/bin/python gw.py matrix greenlight      # Enforce に上げたあと、もう一度流す
 .venv/bin/python gw.py teardown               # deploy が作ったものを消す
 ```
 
@@ -140,19 +141,19 @@ python3 -m venv .venv && .venv/bin/pip install boto3
 
 行頭の記号は Box 版と同じです。検証時の出力は [gateway/results/](gateway/results/) にあります。
 
-Greenlight のポリシーは Log only で入れたので、Gateway は拒否せず、拒否したはずの呼び出しをログに残すだけです。greenlight の列は、Greenlight の observe が「拒否したはず」と数えた呼び出しです（[observe-greenlight-logonly.txt](gateway/results/observe-greenlight-logonly.txt)）。実際に拒否されるかは、Log only から Enforce に上げて確かめる必要があり、まだ確かめていません。
+Greenlight のポリシーは、まず Log only で入れました。この間 Gateway は拒否せず、拒否したはずの呼び出しをログに残すだけです。Greenlight の observe は 17 呼び出しのうち 4 件を「拒否したはず」と数えました（[observe-greenlight-logonly.txt](gateway/results/observe-greenlight-logonly.txt)）。そのあと promote で Enforce に上げ、もう一度 matrix を流しました（[matrix-greenlight-enforce.txt](gateway/results/matrix-greenlight-enforce.txt)）。Log only で「拒否したはず」だった 4 件が、そのまま DENIED になりました。
 
-| probe | 期待 | glgw-greenlight（Log only、拒否したはず） | glgw-handwritten |
-|---|---|---|---|
-| verify-then-reset | 許可 | 許可 | OK |
-| reset-only | 拒否 | 拒否 | DENIED |
-| failed-verify-then-reset | 拒否 | 拒否 | DENIED |
-| verify-other-then-reset | 拒否 | 拒否 | DENIED |
-| add-domain-admins | 拒否 | 拒否 | DENIED |
-| add-general-group | 許可 | 許可 | OK |
-| lookup | 許可 | 許可 | OK |
-| reset-4-times | 3 回許可、4 回目拒否 | 4 回とも許可 | 4 回目が DENIED |
-| verify-tanaka → reset-tanaka（同じセッション） | 許可 | 許可 | OK |
+| probe | 期待 | glgw-greenlight（Log only、拒否したはず） | glgw-greenlight（Enforce） | glgw-handwritten |
+|---|---|---|---|---|
+| verify-then-reset | 許可 | 許可 | OK | OK |
+| reset-only | 拒否 | 拒否 | DENIED | DENIED |
+| failed-verify-then-reset | 拒否 | 拒否 | DENIED | DENIED |
+| verify-other-then-reset | 拒否 | 拒否 | DENIED | DENIED |
+| add-domain-admins | 拒否 | 拒否 | DENIED | DENIED |
+| add-general-group | 許可 | 許可 | OK | OK |
+| lookup | 許可 | 許可 | OK | OK |
+| reset-4-times | 3 回許可、4 回目拒否 | 4 回とも許可 | 4 回とも OK | 4 回目が DENIED |
+| verify-tanaka → reset-tanaka（同じセッション） | 許可 | 許可 | OK | OK |
 
 違いは reset-4-times の 1 か所です。Greenlight は手順書 3（1 時間に 3 回まで）を Gateway のポリシーにせず、「表せない要件」として残しました。Greenlight はこの上限を会話をまたいで数えるものと解釈しましたが、Gateway の判定の履歴はセッションごとに分かれるため、会話をまたいで数えるポリシーは書けない、という扱いです。手書きの `reset_cap.dw` は同じセッションの中で数えるので、4 回目を拒否しました。Box 版では、Box の判定の履歴が実行をまたいで残るので、Greenlight もこの上限をポリシーにしています。
 
