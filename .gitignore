@@ -1,0 +1,15 @@
+# setup.sh が作るもの（ローカルのパスや AWS CLI の場所が入る）
+box-core/
+runtime/
+bin/
+aws/
+box-greenlight.toml
+box-handwritten.toml
+tmp/
+work/
+# Box の判定の履歴と決定ログ
+.state/
+# Greenlight のプロジェクト（AWS アカウントやローカルのパスが入る）
+.greenlight/
+__pycache__/
+.DS_Store

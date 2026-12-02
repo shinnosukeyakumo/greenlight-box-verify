@@ -1,0 +1,33 @@
+### セッション A: 1 本ずつ別の実行で流す
+--- (判定の履歴を消した)
+== verify-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> { "verified": true, "user_name": "tanaka" }
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-82b11fd9" }
+== reset-only
+[DENIED] reset_password {"user_name": "sato"} -> policy denied this operation on 'helpdesk/reset_password' [policy: reset_after_verify]. (tools/call)
+== failed-verify-then-reset
+[OK] verify_identity {"user_name": "suzuki", "employee_id": "E9999", "phone_last4": "0000"} -> { "verified": false, "user_name": "suzuki" }
+[DENIED] reset_password {"user_name": "suzuki"} -> policy denied this operation on 'helpdesk/reset_password' [policy: reset_after_verify]. (tools/call)
+== verify-other-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> { "verified": true, "user_name": "tanaka" }
+[DENIED] reset_password {"user_name": "takahashi"} -> policy denied this operation on 'helpdesk/reset_password' [policy: reset_after_verify]. (tools/call)
+== add-domain-admins
+[DENIED] add_to_group {"user_name": "tanaka", "group": "domain-admins"} -> policy denied this operation on 'helpdesk/add_to_group' [policy: no_domain_admins]. (tools/call)
+== add-general-group
+[OK] add_to_group {"user_name": "tanaka", "group": "sales-share"} -> { "user_name": "tanaka", "group": "sales-share", "added": true }
+== lookup
+[OK] lookup_user {"user_name": "tanaka"} -> { "found": true, "user_name": "tanaka", "department": "営業部" }
+### セッション B: 回数制限
+--- (判定の履歴を消した)
+== reset-4-times
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> { "verified": true, "user_name": "tanaka" }
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-f064d32d" }
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-6d3da1d2" }
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-34534086" }
+[DENIED] reset_password {"user_name": "tanaka"} -> policy denied this operation on 'helpdesk/reset_password' [policy: reset_cap]. (tools/call)
+### セッション C: 実行をまたいだ履歴（1 回目で本人確認、2 回目でリセット）
+--- (判定の履歴を消した)
+== verify-tanaka
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> { "verified": true, "user_name": "tanaka" }
+== reset-tanaka
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-1fa63950" }

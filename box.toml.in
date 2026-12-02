@@ -1,0 +1,58 @@
+# setup.sh がこのひな形から 2 つの設定を作る。
+#   box-greenlight.toml   ポリシー policies/greenlight.dw（Greenlight が書き足す）
+#   box-handwritten.toml  ポリシー policies/handwritten.dw（手で書いた比較用）
+# @ROOT@ はこのリポの絶対パス、@NAME@ は greenlight か handwritten。
+# 手で編集するときは box.toml.in を直して setup.sh をもう一度実行する。
+
+name = "helpdesk-@NAME@"
+# Box 自身の状態（判定の履歴・決定ログ）を置く場所。エージェントからは触れない。
+# 箱ごとに分けるので、片方の履歴がもう片方の判定に混ざらない。
+box_dir = "@ROOT@/.state/@NAME@"
+policy = "@ROOT@/policies/@NAME@.dw"
+
+[agent]
+command = ["@ROOT@/runtime/.venv/bin/python3", "@ROOT@/agent.py"]
+workspace = "@ROOT@/work"
+# AWS の鍵は渡さない。[egress.model] の aws:// ルートが AWS_ACCESS_KEY_ID と
+# AWS_SECRET_ACCESS_KEY にプレースホルダーを入れ、本物の署名は Box の egress gateway が付ける。
+env = { AWS_REGION = "us-east-1", AWS_EC2_METADATA_DISABLED = "true", MODEL_ID = "us.amazon.ergo-1.0", PATH = "/usr/bin:/bin", TMPDIR = "@ROOT@/tmp", PYTHONDONTWRITEBYTECODE = "1" }
+
+[agent.filesystem]
+read = [
+  "@ROOT@/runtime/.venv",
+@BREW_READS@
+]
+metadata = ["/opt/homebrew/opt"]
+read_file = ["@ROOT@/agent.py"]
+exec = ["/opt/homebrew/Cellar/python@3.14"]
+write = ["@ROOT@/tmp"]
+list = ["@ROOT@/work"]
+
+# 自作のヘルプデスク MCP サーバー。エージェントが `helpdesk-mcp` を起動すると Box がこれを起動する。
+[mcp.helpdesk]
+type = "stdio"
+command = ["@ROOT@/bin/helpdesk-mcp"]
+# 指定しないとホストの PATH と HOME がそのまま渡る。
+env = { PATH = "/usr/bin:/bin", HOME = "@ROOT@/work" }
+
+[mcp.helpdesk.filesystem]
+read = [
+  "@ROOT@/runtime/.venv",
+  "@ROOT@/helpdesk",
+  "@ROOT@/bin",
+@BREW_READS@
+  "/opt/homebrew/opt",
+]
+
+# Bedrock（us-east-1）への通信に、ホスト側で SigV4 署名を付ける。
+# プロファイル box-bedrock は setup.sh が aws/config に作る（run.sh が AWS_CONFIG_FILE で指す）。
+[egress.model]
+destinations = ["bedrock-runtime.us-east-1.amazonaws.com"]
+secret.ref = "aws://box-bedrock"
+
+# 決定ログ。許可（permit）も記録しないと Greenlight は学習できない。
+# mcp_tool_calls も入れているが、strands-box 0.3.3 ではツールの引数と応答は決定ログに残らなかった。
+[telemetry.decisions]
+kind = "file"
+destination = "@ROOT@/.state/@NAME@/private/telemetry/records.jsonl"
+include = ["deny", "permit", "trace", "logs", "mcp_tool_calls"]

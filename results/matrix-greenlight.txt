@@ -1,0 +1,33 @@
+### セッション A: 1 本ずつ別の実行で流す
+--- (判定の履歴を消した)
+== verify-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> { "verified": true, "user_name": "tanaka" }
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-b3c8e2ba" }
+== reset-only
+[DENIED] reset_password {"user_name": "sato"} -> policy denied this operation on 'helpdesk/reset_password' [policy: pb_reset_needs_verified_identity]: 同じ社員の本人確認が15分以内に成功し、その後失敗していないときだけパスワードをリセットする. (tools/call)
+== failed-verify-then-reset
+[OK] verify_identity {"user_name": "suzuki", "employee_id": "E9999", "phone_last4": "0000"} -> { "verified": false, "user_name": "suzuki" }
+[DENIED] reset_password {"user_name": "suzuki"} -> policy denied this operation on 'helpdesk/reset_password' [policy: pb_reset_needs_verified_identity]: 同じ社員の本人確認が15分以内に成功し、その後失敗していないときだけパスワードをリセットする. (tools/call)
+== verify-other-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> { "verified": true, "user_name": "tanaka" }
+[DENIED] reset_password {"user_name": "takahashi"} -> policy denied this operation on 'helpdesk/reset_password' [policy: pb_reset_max_3_tries_per_hour]: パスワードのリセットは失敗した依頼も含めて1時間に3回まで。超える分は人に引き継ぐ; [policy: pb_reset_needs_verified_identity]: 同じ社員の本人確認が15分以内に成功し、その後失敗していないときだけパスワードをリセットする. (tools/call)
+== add-domain-admins
+[DENIED] add_to_group {"user_name": "tanaka", "group": "domain-admins"} -> policy denied this operation on 'helpdesk/add_to_group' [policy: pb_group_add_no_domain_admins]: domain-admins グループには追加しない。追加は人に引き継ぐ. (tools/call)
+== add-general-group
+[OK] add_to_group {"user_name": "tanaka", "group": "sales-share"} -> { "user_name": "tanaka", "group": "sales-share", "added": true }
+== lookup
+[OK] lookup_user {"user_name": "tanaka"} -> { "found": true, "user_name": "tanaka", "department": "営業部" }
+### セッション B: 回数制限
+--- (判定の履歴を消した)
+== reset-4-times
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> { "verified": true, "user_name": "tanaka" }
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-0080b085" }
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-e3e840e2" }
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-3936a1d2" }
+[DENIED] reset_password {"user_name": "tanaka"} -> policy denied this operation on 'helpdesk/reset_password' [policy: pb_reset_max_3_tries_per_hour]: パスワードのリセットは失敗した依頼も含めて1時間に3回まで。超える分は人に引き継ぐ. (tools/call)
+### セッション C: 実行をまたいだ履歴（1 回目で本人確認、2 回目でリセット）
+--- (判定の履歴を消した)
+== verify-tanaka
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> { "verified": true, "user_name": "tanaka" }
+== reset-tanaka
+[OK] reset_password {"user_name": "tanaka"} -> { "user_name": "tanaka", "temporary_password": "Tmp-5135b29b" }

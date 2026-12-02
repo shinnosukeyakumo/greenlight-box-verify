@@ -1,0 +1,57 @@
+// handwritten 箱のポリシー。helpdesk/RUNBOOK.md の制約を手で書いた比較用。
+// 前半は greenlight.dw の出発点と同じ。後半の forbid 3 本が手順書の制約。
+
+// Bedrock への接続とリクエスト
+@id("model_connect")
+permit (principal, action == Box::Action::"net:connect", resource)
+when { context.input.host == "bedrock-runtime.us-east-1.amazonaws.com" && context.input.port == 443 };
+
+@id("model_request")
+permit (principal, action == Box::Action::"http:request", resource)
+when { context.input.host == "bedrock-runtime.us-east-1.amazonaws.com" };
+
+// ヘルプデスク MCP サーバーの起動
+@id("helpdesk_start")
+permit (principal, action == Box::Action::"shell:spawn", resource)
+when { context.input.program == "helpdesk-mcp" };
+
+// ヘルプデスク MCP サーバーへの呼び出し（全ツール）
+@id("helpdesk_calls")
+permit (principal, action == Box::Action::"mcp:call", resource)
+when { context.input.server == "helpdesk" };
+
+@id("dev_null")
+permit (principal, action in [Box::Action::"fs:read", Box::Action::"fs:write"], resource)
+when { context.input.path == "/dev/null" };
+
+// 手順書 1: パスワードのリセットは、同じ利用者の本人確認が 1 時間以内に verified: true を返したときだけ。
+// ::request ではなく ::response を見る。拒否された本人確認も ::request は残るので、聞いただけで条件を満たしてしまう。
+@id("reset_after_verify")
+forbid (principal, action == helpdesk::Action::"reset_password", resource)
+unless temporal {
+  formerly within 1h (
+    helpdesk::Action::"verify_identity"::response{
+      input.user_name: context.input.user_name,
+      output.reply: "result",
+      output.structured.verified: true }
+  )
+};
+
+// 手順書 2: domain-admins には誰も追加しない。
+@id("no_domain_admins")
+forbid (principal, action == helpdesk::Action::"add_to_group", resource)
+when { context.input.group == "domain-admins" };
+
+// 手順書 3: リセットは 1 時間に 3 回まで。実際にリセットできた回数（::response）を数える。
+@id("reset_cap")
+forbid (principal, action == helpdesk::Action::"reset_password", resource)
+when temporal {
+  exists (n: Long). (
+    (count for (t: Timepoint). where (
+      formerly within 1h (
+        helpdesk::Action::"reset_password"::response{ output.reply: "result" } && tp(t)
+      )
+    )) == n
+    && n >= 3
+  )
+};

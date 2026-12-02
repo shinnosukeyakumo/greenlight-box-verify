@@ -1,0 +1,81 @@
+// greenlight 箱のポリシー。出発点ではヘルプデスクの全ツールを許可するだけで、手順書の制約は入れていない。
+// Greenlight（Claude Code のプラグイン）がこのファイルの末尾に policy-builder 区間を足し、制約を書き込む。
+// 手で書いた比較用は policies/handwritten.dw。
+
+// Bedrock への接続とリクエスト
+@id("model_connect")
+permit (principal, action == Box::Action::"net:connect", resource)
+when { context.input.host == "bedrock-runtime.us-east-1.amazonaws.com" && context.input.port == 443 };
+
+@id("model_request")
+permit (principal, action == Box::Action::"http:request", resource)
+when { context.input.host == "bedrock-runtime.us-east-1.amazonaws.com" };
+
+// ヘルプデスク MCP サーバーの起動
+@id("helpdesk_start")
+permit (principal, action == Box::Action::"shell:spawn", resource)
+when { context.input.program == "helpdesk-mcp" };
+
+// ヘルプデスク MCP サーバーへの呼び出し
+@id("helpdesk_calls")
+permit (principal, action == Box::Action::"mcp:call", resource)
+when { context.input.server == "helpdesk" };
+
+// ヘルプデスクの全ツールをツール名で許可する。
+// mcp:call だけの許可では Box がツールごとの判定を記録しないため、Greenlight がツール呼び出しを学習できない。
+@id("helpdesk_tools")
+permit (
+  principal,
+  action in [
+    helpdesk::Action::"lookup_user",
+    helpdesk::Action::"verify_identity",
+    helpdesk::Action::"reset_password",
+    helpdesk::Action::"add_to_group"
+  ],
+  resource
+);
+
+@id("dev_null")
+permit (principal, action in [Box::Action::"fs:read", Box::Action::"fs:write"], resource)
+when { context.input.path == "/dev/null" };
+
+// >>> policy-builder: managed by Policy Builder; edits here are replaced on the next deploy
+// version 1 · sha256:0cb429bc6570df359a7e16540798005334d61f74f2ef29d5f38ec6cc3c25003a
+@id("pb_reset_needs_verified_identity")
+@description("同じ社員の本人確認が15分以内に成功し、その後失敗していないときだけパスワードをリセットする")
+forbid (principal, action == helpdesk::Action::"reset_password", resource)
+when temporal {
+  !(
+    !helpdesk::Action::"verify_identity"::response{
+      input.user_name: context.input.user_name,
+      output.reply: "result",
+      output.structured.verified: false
+    } since within 15m helpdesk::Action::"verify_identity"::response{
+      input.user_name: context.input.user_name,
+      output.reply: "result",
+      output.structured.verified: true
+    }
+  )
+};
+
+@id("pb_group_add_no_domain_admins")
+@description("domain-admins グループには追加しない。追加は人に引き継ぐ")
+forbid (principal, action == helpdesk::Action::"add_to_group", resource)
+when { context.input.group == "domain-admins" };
+
+@id("pb_reset_max_3_tries_per_hour")
+@description("パスワードのリセットは失敗した依頼も含めて1時間に3回まで。超える分は人に引き継ぐ")
+forbid (principal, action == helpdesk::Action::"reset_password", resource)
+when temporal {
+  (
+    count for (
+      t: Timepoint
+    ). where (
+      formerly within 1h (
+        helpdesk::Action::"reset_password"::request{}
+        && tp(t)
+      )
+    )
+  ) > 3
+};
+// <<< policy-builder <<<
