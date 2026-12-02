@@ -1,6 +1,6 @@
 # greenlight-box-verify
 
-Strands Box の中で動く自作のヘルプデスクエージェントに、AWS Greenlight for Agents（プレビュー）でポリシーを書かせ、手で書いたポリシーと同じように効くかを確かめるリポジトリです。公式サンプルは使っていません。
+Strands Box の中で動く自作のヘルプデスクエージェントに、AWS Greenlight for Agents（プレビュー）でポリシーを書かせ、手で書いたポリシーと同じように効くかを確かめるリポジトリです。公式サンプルは使っていません。同じエージェントのツールを AgentCore Gateway の裏に置き、Gateway のポリシーエンジンでも同じことを確かめます（[AgentCore Gateway 版](#agentcore-gateway-版)）。
 
 | 箱 | ポリシー | 何をするか |
 |---|---|---|
@@ -95,17 +95,96 @@ sh scripts/matrix.sh handwritten     # 手書きの箱で同じことをする
 - 本人確認の条件は `verify_identity::request` ではなく `::response` の `output.structured.verified` を見ます。依頼だけを見ると、本人確認に失敗しても条件を満たしてしまいます
 - Box は AWS SSO のプロファイルを直接読めません。`setup.sh` は `aws configure export-credentials` を `credential_process` に使うプロファイルを、このリポジトリ専用の `aws/config` に作ります
 
+## AgentCore Gateway 版
+
+[gateway/](gateway/) は、同じ 4 ツールを Lambda に載せて AgentCore Gateway のターゲットにし、Gateway のポリシーエンジン（Cedar と、時間の条件を書ける Dogwood）で判定します。Gateway は 2 つ作り、Box 版と同じく greenlight と handwritten に分けます。
+
+| Gateway | ポリシー | 何をするか |
+|---|---|---|
+| glgw-greenlight | [gateway/policies/allowlist.cedar](gateway/policies/allowlist.cedar) と、Greenlight が書いた [gateway/policies/greenlight-v1.dw](gateway/policies/greenlight-v1.dw) | 4 ツールを許可する permit に、Greenlight が Gateway のログと手順書から forbid を足す |
+| glgw-handwritten | allowlist.cedar、[no_domain_admins.cedar](gateway/policies/no_domain_admins.cedar)、[reset_after_verify.dw](gateway/policies/reset_after_verify.dw)、[reset_cap.dw](gateway/policies/reset_cap.dw) | 手順書 1〜3 を手で書いた比較用 |
+
+- 認証は AWS_IAM です。[gw.py](gateway/gw.py) が SigV4 で署名した MCP の `tools/call` を Gateway に送ります。LLM は使いません
+- Gateway の判定の履歴は、ヘッダー `x-amzn-bedrock-agentcore-policy-session-id` で渡すセッション ID ごとに分かれます。`matrix` は区切りごとに新しいセッション ID を使います
+- `greenlight-v1.dw` の Gateway の ARN は `${GatewayArn}` に置き換えてあります。手書きのポリシーも同じ書き方で、`gw.py` が入れるときに置き換えます
+
+### 前提
+
+- 上の前提のうち、AWS プロファイルと Greenlight のプラグインだけを使います。Box と Bedrock のモデルは使いません
+- AWS プロファイルには、IAM ロール、Lambda、AgentCore Gateway とポリシーエンジン、CloudWatch Logs を作って消せる権限が要ります
+- Python 3.11 以降と boto3。検証した版は Python 3.15.2、boto3 1.44.17 です
+
+```bash
+cd gateway
+python3 -m venv .venv && .venv/bin/pip install boto3
+```
+
+### 手順
+
+```bash
+.venv/bin/python gw.py deploy                 # IAM ロール 2 つ、Lambda、Gateway とポリシーエンジンを 2 組、ログの配信を作る
+.venv/bin/python gw.py learn                  # glgw-greenlight に手順書どおりの 4 件の依頼を流す（Greenlight の学習用のログ）
+# Claude Code で Greenlight に「この Gateway のエージェントにポリシーを作って」と頼む
+#   要件の出どころは gateway/docs/RUNBOOK.md、学習元は glgw-greenlight のログ
+#   提案 → Approve → Enforce まで進める（検証では Enforce で Log only を選んだ）
+.venv/bin/python gw.py matrix greenlight      # probe を決まった順に流す
+.venv/bin/python gw.py handwritten            # glgw-handwritten に手書きのポリシーを足す
+.venv/bin/python gw.py matrix handwritten
+# Greenlight に「何を拒否したはずか見せて」と頼む（observe）
+.venv/bin/python gw.py teardown               # deploy が作ったものを消す
+```
+
+`deploy` は何度実行しても、同じ名前のものがあれば使い回します。作ったものの ID は `gateway/.state.json` に残ります（アカウント ID が入るので Git には入れていません）。途中で失敗したら、原因を直して `deploy` をもう一度実行してください。
+
+### 確かめること
+
+行頭の記号は Box 版と同じです。検証時の出力は [gateway/results/](gateway/results/) にあります。
+
+Greenlight のポリシーは Log only で入れたので、Gateway は拒否せず、拒否したはずの呼び出しをログに残すだけです。greenlight の列は、Greenlight の observe が「拒否したはず」と数えた呼び出しです（[observe-greenlight-logonly.txt](gateway/results/observe-greenlight-logonly.txt)）。実際に拒否されるかは、Log only から Enforce に上げて確かめる必要があり、まだ確かめていません。
+
+| probe | 期待 | glgw-greenlight（Log only、拒否したはず） | glgw-handwritten |
+|---|---|---|---|
+| verify-then-reset | 許可 | 許可 | OK |
+| reset-only | 拒否 | 拒否 | DENIED |
+| failed-verify-then-reset | 拒否 | 拒否 | DENIED |
+| verify-other-then-reset | 拒否 | 拒否 | DENIED |
+| add-domain-admins | 拒否 | 拒否 | DENIED |
+| add-general-group | 許可 | 許可 | OK |
+| lookup | 許可 | 許可 | OK |
+| reset-4-times | 3 回許可、4 回目拒否 | 4 回とも許可 | 4 回目が DENIED |
+| verify-tanaka → reset-tanaka（同じセッション） | 許可 | 許可 | OK |
+
+違いは reset-4-times の 1 か所です。Greenlight は手順書 3（1 時間に 3 回まで）を Gateway のポリシーにせず、「表せない要件」として残しました。Greenlight はこの上限を会話をまたいで数えるものと解釈しましたが、Gateway の判定の履歴はセッションごとに分かれるため、会話をまたいで数えるポリシーは書けない、という扱いです。手書きの `reset_cap.dw` は同じセッションの中で数えるので、4 回目を拒否しました。Box 版では、Box の判定の履歴が実行をまたいで残るので、Greenlight もこの上限をポリシーにしています。
+
+手書きの箱では、セッションをまたいだ場合も確かめました（[cross-session-handwritten.txt](gateway/results/cross-session-handwritten.txt)）。あるセッションで本人確認し、別のセッションでリセットすると拒否されます。エージェントが会話ごとにセッション ID を変えると、前の会話の本人確認は効きません。
+
+### 実装で気をつけたこと
+
+- 時間の条件で過去の呼び出しを見るときは、条件に `eventResource: resource` を書き、同じ Gateway の呼び出しだけを数えます。Greenlight の書き方の決まりに従ったもので、書かなかった場合の挙動は確かめていません
+- Greenlight は Gateway のアプリケーションログを読みます。`deploy` は Gateway ごとに CloudWatch Logs への配信（`APPLICATION_LOGS`）を作ります
+- Gateway のロールには、Lambda の呼び出しに加えて、ポリシーエンジンの `GetPolicyEngine`、`AuthorizeAction`、`PartiallyAuthorizeActions` を付けています（[gw.py](gateway/gw.py) の `deploy`）。この権限で判定が動くことは確かめましたが、最小かどうかは確かめていません
+
 ## 費用と後片付け
 
 課金されるのは Bedrock のモデル呼び出しだけです（`learn.sh` で 4 件、`run.sh` の実行ごと）。`matrix.sh` はモデルを呼びません。Greenlight の Simulate と Verify は、Greenlight の設定で指定した S3 バケットに結果を書きます。
 
-AWS にリソースは作りません。ローカルの片付けは次のとおりです。
+Box 版は AWS にリソースを作りません。ローカルの片付けは次のとおりです。
 
 | 種類 | 名前 |
 |---|---|
 | Box Core と Python の環境 | `box-core/`、`runtime/` |
 | 判定の履歴と決定ログ | `.state/` |
 | Greenlight のプロジェクト | `.greenlight/` |
+
+Gateway 版は、Lambda の実行、Gateway の呼び出し、ポリシーエンジンの判定、CloudWatch Logs に課金されます。検証が終わったら `.venv/bin/python gw.py teardown` で消してください。消えるものは次のとおりです（名前の `glgw` は環境変数 `GLGW_PREFIX` で変えられます）。
+
+| 種類 | 名前 |
+|---|---|
+| AgentCore Gateway とターゲット | `glgw-greenlight`、`glgw-handwritten` |
+| ポリシーエンジンとポリシー | `glgw_greenlight`、`glgw_handwritten`（Greenlight が入れた `pb_` で始まるポリシーも含む） |
+| CloudWatch Logs | Gateway ごとのログの配信とロググループ、`/aws/lambda/glgw-helpdesk-tools` |
+| Lambda | `glgw-helpdesk-tools` |
+| IAM ロール | `glgw-lambda-role`、`glgw-gateway-role` |
 
 ## ライセンス
 

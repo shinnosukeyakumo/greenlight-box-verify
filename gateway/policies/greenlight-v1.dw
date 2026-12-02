@@ -1,0 +1,27 @@
+@id("policy_1")
+forbid (
+  principal,
+  action == AgentCore::Action::"helpdesk___reset_password",
+  resource == AgentCore::Gateway::"${GatewayArn}"
+)
+when temporal {
+  !(
+    !AgentCore::Action::"helpdesk___verify_identity"::response{
+      input.user_name: context.input.user_name,
+      output.verified: false,
+      eventResource: resource
+    } since within 15m AgentCore::Action::"helpdesk___verify_identity"::response{
+      input.user_name: context.input.user_name,
+      output.verified: true,
+      eventResource: resource
+    }
+  )
+};
+
+@id("policy_2")
+forbid (
+  principal,
+  action == AgentCore::Action::"helpdesk___add_to_group",
+  resource == AgentCore::Gateway::"${GatewayArn}"
+)
+when { context.input.group == "domain-admins" };

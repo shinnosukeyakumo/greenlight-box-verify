@@ -1,0 +1,17 @@
+Since the deploy, 17 calls were made through glgw-greenlight; these policies would have denied 4.
+
+"15 分以内に本人確認が成功した社員のパスワードだけをリセットする" would deny 3 calls:
+  - helpdesk___reset_password(user_name: "sato")
+  - helpdesk___reset_password(user_name: "suzuki")
+  - helpdesk___reset_password(user_name: "takahashi")
+
+"domain-admins グループへの追加を拒否する" would deny 1 call:
+  - helpdesk___add_to_group(user_name: "tanaka", group: "domain-admins")
+
+Log only doesn't change what your agent does. These calls went through: the policies only logged that they would deny them.
+
+mode: log-only  calls: 17  wouldDeny: 4  blocked: 0
+ac903d3d-6934-4e8f-af2c-f85837258078 helpdesk___reset_password {"user_name": "sato"} -> pb_ihd9xr_reset_needs_verified_identity
+ac903d3d-6934-4e8f-af2c-f85837258078 helpdesk___reset_password {"user_name": "suzuki"} -> pb_ihd9xr_reset_needs_verified_identity
+ac903d3d-6934-4e8f-af2c-f85837258078 helpdesk___reset_password {"user_name": "takahashi"} -> pb_ihd9xr_reset_needs_verified_identity
+ac903d3d-6934-4e8f-af2c-f85837258078 helpdesk___add_to_group {"user_name": "tanaka", "group": "domain-admins"} -> pb_ihd9xr_group_add_no_domain_admins

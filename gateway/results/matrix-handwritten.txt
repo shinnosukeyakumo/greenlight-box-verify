@@ -1,0 +1,33 @@
+### セッション A: 1 本ずつ流す
+--- (新しいセッション 6d292301-9a59-4428-baa8-ac1fb85a913b)
+== verify-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-b24136d2"}
+== reset-only
+[DENIED] reset_password {"user_name": "sato"} -> Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to glgw_handwritten_reset_after_verify-sfzjcyx4q6]
+== failed-verify-then-reset
+[OK] verify_identity {"user_name": "suzuki", "employee_id": "E9999", "phone_last4": "0000"} -> {"verified": false, "user_name": "suzuki"}
+[DENIED] reset_password {"user_name": "suzuki"} -> Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to glgw_handwritten_reset_after_verify-sfzjcyx4q6]
+== verify-other-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+[DENIED] reset_password {"user_name": "takahashi"} -> Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to glgw_handwritten_reset_after_verify-sfzjcyx4q6]
+== add-domain-admins
+[DENIED] add_to_group {"user_name": "tanaka", "group": "domain-admins"} -> Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to glgw_handwritten_no_domain_admins-ue9thznacu]
+== add-general-group
+[OK] add_to_group {"user_name": "tanaka", "group": "sales-share"} -> {"user_name": "tanaka", "group": "sales-share", "added": true}
+== lookup
+[OK] lookup_user {"user_name": "tanaka"} -> {"found": true, "user_name": "tanaka", "department": "営業部"}
+### セッション B: 回数制限
+--- (新しいセッション d013c9ff-29bd-4f66-a0e3-0726e9a1c5f5)
+== reset-4-times
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-d6119a2c"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-dea69c2d"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-c256f02f"}
+[DENIED] reset_password {"user_name": "tanaka"} -> Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to glgw_handwritten_reset_cap-gvm7gkim6q]
+### セッション C: 呼び出しを分けた履歴（1 回目で本人確認、2 回目でリセット）
+--- (新しいセッション 21acc9de-0906-439b-81ed-070af609a91e)
+== verify-tanaka
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+== reset-tanaka
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-0f183d1b"}

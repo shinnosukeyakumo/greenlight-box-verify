@@ -1,0 +1,13 @@
+// 手順書 3: パスワードのリセットは 1 時間に 3 回まで。リセットの応答（実際にリセットできた回数）を数える。
+forbid (
+  principal,
+  action == AgentCore::Action::"helpdesk___reset_password",
+  resource == AgentCore::Gateway::"${GatewayArn}"
+)
+when temporal {
+  (count for (t: Timepoint). where (
+    formerly within 1h (
+      AgentCore::Action::"helpdesk___reset_password"::response{ eventResource: resource } && tp(t)
+    )
+  )) >= 3
+};

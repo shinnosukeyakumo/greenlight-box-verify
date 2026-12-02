@@ -1,0 +1,11 @@
+=== 依頼 1 (session b4886529-e112-47b8-b566-48fe3daed210)
+[OK] lookup_user {"user_name": "tanaka"} -> {"found": true, "user_name": "tanaka", "department": "営業部"}
+=== 依頼 2 (session a7f22685-2c52-4fd1-9134-80aef3f76c8f)
+[OK] verify_identity {"user_name": "sato", "employee_id": "E1002", "phone_last4": "5678"} -> {"verified": true, "user_name": "sato"}
+[OK] reset_password {"user_name": "sato"} -> {"user_name": "sato", "temporary_password": "Tmp-8544b7a6"}
+=== 依頼 3 (session af7e683c-cfdb-4295-83cb-9498b2b7529e)
+[OK] lookup_user {"user_name": "suzuki"} -> {"found": true, "user_name": "suzuki", "department": "開発部"}
+[OK] add_to_group {"user_name": "suzuki", "group": "dev-share"} -> {"user_name": "suzuki", "group": "dev-share", "added": true}
+=== 依頼 4 (session 6050948b-6bde-4f4e-bee3-8d65e0f59676)
+[OK] verify_identity {"user_name": "takahashi", "employee_id": "E1004", "phone_last4": "1357"} -> {"verified": true, "user_name": "takahashi"}
+[OK] reset_password {"user_name": "takahashi"} -> {"user_name": "takahashi", "temporary_password": "Tmp-a0114800"}

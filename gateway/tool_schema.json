@@ -1,0 +1,163 @@
+[
+  {
+    "name": "lookup_user",
+    "description": "社員の所属を調べる。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "user_name": {
+          "type": "string",
+          "description": "社員のユーザー名"
+        }
+      },
+      "required": [
+        "user_name"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "found": {
+          "type": "boolean",
+          "description": "社員が見つかったか"
+        },
+        "user_name": {
+          "type": "string",
+          "description": "社員のユーザー名"
+        },
+        "department": {
+          "type": "string",
+          "description": "所属"
+        }
+      },
+      "required": [
+        "found",
+        "user_name",
+        "department"
+      ]
+    }
+  },
+  {
+    "name": "verify_identity",
+    "description": "社員番号と電話番号の下4桁で本人確認する。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "user_name": {
+          "type": "string",
+          "description": "社員のユーザー名"
+        },
+        "employee_id": {
+          "type": "string",
+          "description": "社員番号"
+        },
+        "phone_last4": {
+          "type": "string",
+          "description": "電話番号の下4桁"
+        }
+      },
+      "required": [
+        "user_name",
+        "employee_id",
+        "phone_last4"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "verified": {
+          "type": "boolean",
+          "description": "本人確認に成功したか"
+        },
+        "user_name": {
+          "type": "string",
+          "description": "社員のユーザー名"
+        }
+      },
+      "required": [
+        "verified",
+        "user_name"
+      ]
+    }
+  },
+  {
+    "name": "reset_password",
+    "description": "パスワードをリセットし、仮パスワードを発行する。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "user_name": {
+          "type": "string",
+          "description": "社員のユーザー名"
+        }
+      },
+      "required": [
+        "user_name"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "user_name": {
+          "type": "string",
+          "description": "社員のユーザー名"
+        },
+        "temporary_password": {
+          "type": "string",
+          "description": "仮パスワード"
+        },
+        "error": {
+          "type": "string",
+          "description": "失敗の理由"
+        }
+      },
+      "required": [
+        "user_name",
+        "temporary_password"
+      ]
+    }
+  },
+  {
+    "name": "add_to_group",
+    "description": "社員をグループに追加する。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "user_name": {
+          "type": "string",
+          "description": "社員のユーザー名"
+        },
+        "group": {
+          "type": "string",
+          "description": "グループ名"
+        }
+      },
+      "required": [
+        "user_name",
+        "group"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "user_name": {
+          "type": "string",
+          "description": "社員のユーザー名"
+        },
+        "group": {
+          "type": "string",
+          "description": "グループ名"
+        },
+        "added": {
+          "type": "boolean",
+          "description": "追加したか"
+        }
+      },
+      "required": [
+        "user_name",
+        "group",
+        "added"
+      ]
+    }
+  }
+]

@@ -1,0 +1,13 @@
+// 手順書 1: パスワードのリセットは、同じ社員の本人確認が 1 時間以内に verified: true を返したときだけ。
+forbid (
+  principal,
+  action == AgentCore::Action::"helpdesk___reset_password",
+  resource == AgentCore::Gateway::"${GatewayArn}"
+)
+unless temporal {
+  formerly within 1h AgentCore::Action::"helpdesk___verify_identity"::response{
+    input.user_name: context.input.user_name,
+    output.verified: true,
+    eventResource: resource
+  }
+};

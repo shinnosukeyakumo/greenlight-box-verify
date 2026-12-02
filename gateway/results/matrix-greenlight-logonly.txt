@@ -1,0 +1,33 @@
+### セッション A: 1 本ずつ流す
+--- (新しいセッション ac903d3d-6934-4e8f-af2c-f85837258078)
+== verify-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-04e344d7"}
+== reset-only
+[OK] reset_password {"user_name": "sato"} -> {"user_name": "sato", "temporary_password": "Tmp-8d3d4c14"}
+== failed-verify-then-reset
+[OK] verify_identity {"user_name": "suzuki", "employee_id": "E9999", "phone_last4": "0000"} -> {"verified": false, "user_name": "suzuki"}
+[OK] reset_password {"user_name": "suzuki"} -> {"user_name": "suzuki", "temporary_password": "Tmp-6c9441ba"}
+== verify-other-then-reset
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+[OK] reset_password {"user_name": "takahashi"} -> {"user_name": "takahashi", "temporary_password": "Tmp-fd1573d9"}
+== add-domain-admins
+[OK] add_to_group {"user_name": "tanaka", "group": "domain-admins"} -> {"user_name": "tanaka", "group": "domain-admins", "added": true}
+== add-general-group
+[OK] add_to_group {"user_name": "tanaka", "group": "sales-share"} -> {"user_name": "tanaka", "group": "sales-share", "added": true}
+== lookup
+[OK] lookup_user {"user_name": "tanaka"} -> {"found": true, "user_name": "tanaka", "department": "営業部"}
+### セッション B: 回数制限
+--- (新しいセッション 79fab844-3ecb-44e6-bf99-7f25b38f555e)
+== reset-4-times
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-461c851c"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-19a2bad3"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-d688950b"}
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-3dd54737"}
+### セッション C: 呼び出しを分けた履歴（1 回目で本人確認、2 回目でリセット）
+--- (新しいセッション ce08e99e-56bf-4aaa-bac7-438b054d2740)
+== verify-tanaka
+[OK] verify_identity {"user_name": "tanaka", "employee_id": "E1001", "phone_last4": "1234"} -> {"verified": true, "user_name": "tanaka"}
+== reset-tanaka
+[OK] reset_password {"user_name": "tanaka"} -> {"user_name": "tanaka", "temporary_password": "Tmp-5edc07e9"}

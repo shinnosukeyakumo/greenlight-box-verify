@@ -13,3 +13,6 @@ work/
 .greenlight/
 __pycache__/
 .DS_Store
+# gateway/ の venv と、作った AWS リソースの ID（アカウント ID が入る）
+gateway/.venv/
+gateway/.state.json
