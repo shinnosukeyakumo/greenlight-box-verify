@@ -64,6 +64,38 @@ sh scripts/matrix.sh greenlight      # 決まった順にツールを呼び、�
 sh scripts/matrix.sh handwritten     # 手書きの箱で同じことをする
 ```
 
+### Greenlight のレポートで答えること
+
+Greenlight に頼むと、プラグインがブラウザにレポートを開きます。左の画面から順に進み、人が答えるのは Align・Decide・Approve の 3 か所です。
+
+![Greenlight の流れ](docs/flow.png)
+
+| 画面 | 何が出るか | 検証で選んだもの |
+|---|---|---|
+| Sources | 要件の出どころ（`helpdesk/RUNBOOK.md`）と、照らし合わせに読むコード、学習に使う決定ログ | 提案どおり |
+| Clarifications（Align） | ポリシーにするために置く前提。今回は矛盾 0 件、前提 2 件 | 「1 時間に 3 回まで」は社員を問わず全体で数える。「前に」は 15 分以内の成功した本人確認 |
+| Decisions（Decide） | 判断が要る場面のシナリオ | すべて Deny it |
+| Approval | 提案されたポリシー、自動推論の結果（Properties）、要件ごとの採否（Requirements） | Approve |
+| Enforcement | 載せ方。Box には log only が無い | Enforce now |
+
+![Clarifications の画面](docs/screens/box-clarifications.png)
+
+前提は、手順書のあいまいな部分をどう読むかの確認です。ここで決めた 15 分が、本人確認のポリシーの期限になります。
+
+![Decisions の画面](docs/screens/box-decisions.png)
+
+![Approval の Properties タブ](docs/screens/box-approval-properties.png)
+
+Properties タブで、手順書の行ごとに自動推論の結果を確かめます。検証では本人確認（14 行目）と回数上限（16 行目）が Verified、`domain-admins`（15 行目）は文字列の完全一致で比べているため「Holds only for these spellings」でした。「18 calls couldn't be checked」は、Box の決定ログに引数が残らず、記録の再生では判定できなかった呼び出しです。
+
+回数上限は、最初の案が成功した回数を数えていたため、Greenlight が「並列に呼ばれると上限を超えうる」と確認してきました。依頼を数える形に書き直させると、古いポリシーは Replaced になります。その後の自動推論で、1 時間の境目で数え方がずれる反例が出たので、性質も依頼を数える形に直しました。
+
+![Log タブで回数上限を書き直したところ](docs/screens/box-property-trace.png)
+
+![Enforcement の画面](docs/screens/box-enforcement.png)
+
+Enforce すると `policies/greenlight.dw` の `// >>> policy-builder` の区間に書き込まれ、箱は次の起動からこのファイルを読みます。
+
 `./run.sh "<依頼文>"` でエージェントを 1 回動かせます。`BOX=handwritten` で手書きの箱になります。
 
 `matrix.sh` は始める前に `.state/<箱>/` を消します。学習に使った決定ログも消えるので、Greenlight をやり直す可能性があるなら先に退避してください。AWS には何もしません。
@@ -136,6 +168,14 @@ python3 -m venv .venv && .venv/bin/pip install boto3
 ```
 
 `deploy` は何度実行しても、同じ名前のものがあれば使い回します。作ったものの ID は `gateway/.state.json` に残ります（アカウント ID が入るので Git には入れていません）。途中で失敗したら、原因を直して `deploy` をもう一度実行してください。
+
+Gateway 版のレポートでは、回数上限が Requirements タブで Not enforceable になります。Gateway のポリシーは同じセッションの呼び出ししか見られず、会話をまたいだ回数を返すツールも無いためです。直近 1 時間のリセット回数を返すツール（`count_recent_resets`）を足す案が添えられますが、検証では入れていません。
+
+![Gateway 版の Requirements タブ](docs/screens/gw-requirements.png)
+
+Enforcement では Log only を選び、observe で「拒否したはず」の呼び出しを確かめてから promote します。
+
+![Gateway 版の Enforcement 画面](docs/screens/gw-enforcement.png)
 
 ### 確かめること
 
